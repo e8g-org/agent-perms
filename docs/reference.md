@@ -64,9 +64,8 @@ run `regen`.
 - Prefix matching only: allowing `"git"` also allows `git push`. Put the
   dangerous prefixes in `deny` (and in `[autonomous] deny` for unattended
   sessions); the harness, not agent-perms, decides how allow and deny interact.
-- The built-in TOML parser covers the subset these configs use (tables, arrays
-  of strings, booleans, numbers). Multi-line strings, dates and inline tables
-  are rejected with a line number — `check` then reports the target as stale.
+- TOML is read with `smol-toml`. A key or table defined twice is refused; in a
+  target file, a parse error makes `check` report the target as stale.
 - Harnesses keep their own layers: Mistral Vibe loads a project-level config
   above the user-level one, and may still prompt for approval on some commands
   (certain git operations) even when allowlisted — agent-perms shapes the
