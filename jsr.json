@@ -7,6 +7,9 @@
     ".": "./src/main.ts",
     "./cli": "./src/cli.ts"
   },
+  "imports": {
+    "smol-toml": "npm:smol-toml@1.9.1"
+  },
   "publish": {
     "include": ["src/**/*.ts", "permissions.example.toml", "llms.txt", "README.md", "LICENSE"],
     "exclude": ["src/**/*.test.ts", "src/fixtures"]
