@@ -54,9 +54,6 @@ export {
   type TargetFormatter,
   VibeFormatter,
 } from "./formatters.ts";
-
-import { sign } from "./sign.ts";
-
 export { type CheckResult, checkTargets, regenTargets, replaceBlock } from "./targets.ts";
 export { MARK_BEGIN, MARK_END, vibeBlock, vibeDeny, vibeReadGrant } from "./vibe.ts";
 
@@ -191,14 +188,12 @@ function dispatch(perms: AgentPerms, command: string, args: string[], configPath
   }
   const { stale } = perms.check();
   if (stale.length > 0) {
-    console.log(
-      `${sign(false)}Stale generated blocks (edit ${configPath}, then \`agent-perms regen\`):`,
-    );
+    console.log(`Stale generated blocks (edit ${configPath}, then \`agent-perms regen\`):`);
     for (const path of stale) {
       console.log(`  ${path}`);
     }
     return 1;
   }
-  console.log(`${sign(true)}Generated blocks in sync with ${configPath}`);
+  console.log(`Generated blocks in sync with ${configPath}`);
   return 0;
 }
