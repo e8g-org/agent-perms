@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { agyPermissions, mergeAgySettings, sameAgyPermissions } from "./agy.ts";
 import { type Config, ConfigError, type PermissionsPolicy, type Target } from "./config.ts";
-import { parseToml, TomlError, type TomlTable } from "./toml.ts";
+import { isTable, parseToml, TomlError, type TomlTable } from "./toml.ts";
 import { MARK_BEGIN, MARK_END, vibeBlock, vibeDeny, vibeReadGrant } from "./vibe.ts";
 
 function escapeRegex(text: string): string {
@@ -62,27 +62,21 @@ function actualTools(path: string, readTools: string[]): Record<string, unknown>
     }
     throw error;
   }
-  const tools = data["tools"];
-  if (tools === undefined) return {};
-  if (typeof tools !== "object" || Array.isArray(tools)) return null;
-  const table = asTable(tools);
-  const bash = table["bash"];
-  const bashTable = bash === undefined ? {} : asTable(bash);
+  const tools = data["tools"] ?? {};
+  if (!isTable(tools)) return null;
+  const bash = tools["bash"] ?? {};
+  if (!isTable(bash)) return null;
   const actual: Record<string, unknown> = {
-    permission: bashTable["permission"],
-    allowlist: stringList(bashTable, "allowlist"),
-    denylist: stringList(bashTable, "denylist"),
+    permission: bash["permission"],
+    allowlist: stringList(bash, "allowlist"),
+    denylist: stringList(bash, "denylist"),
   };
   for (const tool of readTools) {
-    const section = table[tool];
-    actual[tool] = stringList(section === undefined ? {} : asTable(section), "allowlist");
+    const section = tools[tool] ?? {};
+    if (!isTable(section)) return null;
+    actual[tool] = stringList(section, "allowlist");
   }
   return actual;
-}
-
-function asTable(value: unknown): TomlTable {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
-  return value as TomlTable;
 }
 
 // Sorted unique string list, or the raw value when malformed (fails the compare).
@@ -119,11 +113,13 @@ export function checkVibeTarget(
 
 /**
  * Rewrites the generated block in a single Mistral Vibe target file, creating parent
- * directories as needed and preserving surrounding user content.
+ * directories as needed and preserving surrounding user content. A result that would
+ * not parse (a table or key also written outside the block) is refused, not written.
  *
  * @param filePath Absolute or relative path to the target TOML file.
  * @param config Canonical permissions policy.
  * @param autonomous Whether `[autonomous] deny` applies to this target.
+ * @throws ConfigError when the rewritten file would not be valid TOML.
  */
 export function regenVibeTarget(
   filePath: string,
@@ -132,7 +128,16 @@ export function regenVibeTarget(
 ): void {
   mkdirSync(dirname(filePath), { recursive: true });
   const text = existsSync(filePath) ? readFileSync(filePath, "utf8") : "";
-  writeFileSync(filePath, replaceBlock(text, vibeBlock(config, autonomous)));
+  const next = replaceBlock(text, vibeBlock(config, autonomous));
+  try {
+    parseToml(next);
+  } catch (error) {
+    if (!(error instanceof TomlError)) throw error;
+    throw new ConfigError(
+      `${filePath}: not written, the result would not parse (${error.message})`,
+    );
+  }
+  writeFileSync(filePath, next);
 }
 
 /**

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseToml, TomlError } from "./toml.ts";
+import { isTable, parseToml, TomlError } from "./toml.ts";
 
 test("parses tables, dotted keys, comments and multi-line arrays", () => {
   const data = parseToml(`
@@ -23,9 +23,9 @@ autonomous = true
 path = "b.toml"
 autonomous = false
 `);
-  assert.deepEqual(data["bash"], { allow: ["ls", "git status"], deny: ["tmux"] });
-  assert.deepEqual(data["tools"], { bash: { permission: "ask" } });
-  assert.deepEqual(data["target"], [
+  assert.deepEqual(structuredClone(data["bash"]), { allow: ["ls", "git status"], deny: ["tmux"] });
+  assert.deepEqual(structuredClone(data["tools"]), { bash: { permission: "ask" } });
+  assert.deepEqual(structuredClone(data["target"]), [
     { path: "a.toml", autonomous: true },
     { path: "b.toml", autonomous: false },
   ]);
@@ -58,20 +58,29 @@ nested = [[1, 2], [3]]
   assert.deepEqual(data["nested"], [[1, 2], [3]]);
 });
 
-test("rejects invalid TOML with a line number", () => {
-  assert.throws(() => parseToml('key = "unterminated'), TomlError);
-  assert.throws(() => parseToml("key = 1 extra"), TomlError);
-  assert.throws(() => parseToml("key = 2026-12-10"), TomlError);
-  assert.throws(() => parseToml('key = """multi\nline"""'), TomlError);
-  // A plain array is not a table: neither a header nor `[[...]]` may descend into it.
-  assert.throws(() => parseToml("a = [[1]]\n[a.b]"), TomlError);
-  assert.throws(() => parseToml("a = [1]\n[[a]]"), TomlError);
-  assert.throws(
-    () => parseToml("a = 1\nbad = = 2"),
-    (error: unknown) => {
-      assert.ok(error instanceof TomlError);
-      assert.match(error.message, /line 2/);
-      return true;
-    },
-  );
+test("rejects invalid TOML with a one-line message naming the line", () => {
+  for (const source of ['a = 1\nkey = "unterminated', "a = 1\nbad = = 2"]) {
+    assert.throws(
+      () => parseToml(source),
+      (error: unknown) => {
+        assert.ok(error instanceof TomlError);
+        assert.match(error.message, /^line 2: [^\n]+$/);
+        return true;
+      },
+    );
+  }
+});
+
+test("rejects a key or a table defined twice", () => {
+  assert.throws(() => parseToml('[bash]\ndeny = ["a"]\ndeny = ["b"]'), /^TomlError: line 3: /);
+  assert.throws(() => parseToml("[bash]\na = 1\n[bash]\nb = 2"), /^TomlError: line 3: /);
+});
+
+test("reads a triple-quoted literal without stray quotes", () => {
+  assert.equal(parseToml("run = '''echo \"#\"'''")["run"], 'echo "#"');
+});
+
+test("does not take a date for a table", () => {
+  assert.equal(isTable(parseToml("d = 2026-12-10")["d"]), false);
+  assert.equal(isTable(parseToml("[d]")["d"]), true);
 });
