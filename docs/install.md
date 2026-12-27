@@ -1,6 +1,8 @@
 # Install
 
-Every channel ships the same zero-dependency CLI (Node 22+; Deno and Bun work too).
+Every channel ships the same CLI (Node 22+; Deno and Bun work too). The
+npm/JSR package has one runtime dependency, `smol-toml` 1.9.1; the single-file
+release bundle inlines it and needs nothing else.
 
 ## Try it now, nothing installed
 
@@ -21,8 +23,8 @@ pnpm exec agent-perms check
 
 ## On your machine
 
-A global `agent-perms` command (one ~17 KB file, checksum-verified, installed
-to `~/.local/bin`):
+A global `agent-perms` command (one self-contained file, `smol-toml` inlined,
+checksum-verified, installed to `~/.local/bin`):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/e8g-org/agent-perms/main/install.sh | sh
@@ -35,7 +37,8 @@ curl -fsSL https://raw.githubusercontent.com/e8g-org/agent-perms/main/install.sh
 ## Manual download
 
 Take `agent-perms.mjs` from a [release](https://github.com/e8g-org/agent-perms/releases)
-and run `node agent-perms.mjs check`. To verify it was built by this repository's
+and run `node agent-perms.mjs check` (the bundle inlines `smol-toml`, so it
+needs nothing else). To verify it was built by this repository's
 `Release` workflow:
 
 ```sh
@@ -62,8 +65,9 @@ on the package page.
 
 ## Without a registry
 
-Vendor the `src/` directory into your repository, or clone this repository and
-call `node /path/to/agent-perms/src/cli.ts` (Node 23.6+ runs the TypeScript as
+Vendor the `src/` directory into your repository (install `smol-toml` 1.9.1 in
+the host project), or clone this repository, run `pnpm install` there, and call
+`node /path/to/agent-perms/src/cli.ts` (Node 23.6+ runs the TypeScript as
 is; Node 22 needs `NODE_OPTIONS=--experimental-strip-types`). Node does not
 strip types under `node_modules`, which is why the npm package ships compiled
 JavaScript.
