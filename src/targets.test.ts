@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { loadConfig } from "./config.ts";
+import { ConfigError, loadConfig } from "./config.ts";
 import { checkTargets, regenTargets, replaceBlock } from "./targets.ts";
 import { MARK_BEGIN, MARK_END, vibeBlock } from "./vibe.ts";
 
@@ -99,3 +99,32 @@ function loadConfigFixture() {
   writeFileSync(join(dir, "permissions.toml"), CONFIG);
   return loadConfig(join(dir, "permissions.toml"));
 }
+
+test("regen refuses a target that would not parse, and leaves it untouched", () => {
+  const dir = setup();
+  mkdirSync(join(dir, ".vibe"), { recursive: true });
+  const target = join(dir, ".vibe/config.toml");
+  // A hand-written table that the generated block would define a second time.
+  const text = '[tools.bash]\npermission = "always"\n';
+  writeFileSync(target, text);
+  const config = loadConfig(join(dir, "permissions.toml"));
+  assert.throws(
+    () => regenTargets(config),
+    (error: unknown) => {
+      assert.ok(error instanceof ConfigError);
+      assert.ok(error.message.startsWith(`${target}: `));
+      assert.match(error.message, /line \d+/);
+      return true;
+    },
+  );
+  assert.equal(readFileSync(target, "utf8"), text);
+});
+
+test("check reports a target with a date for a read section as stale", () => {
+  const dir = setup();
+  const config = loadConfig(join(dir, "permissions.toml"));
+  regenTargets(config);
+  const target = join(dir, ".vibe/config.toml");
+  writeFileSync(target, `${readFileSync(target, "utf8")}\n[tools]\nread_file = 2026-12-10\n`);
+  assert.deepEqual(checkTargets(config).stale, [".vibe/config.toml"]);
+});

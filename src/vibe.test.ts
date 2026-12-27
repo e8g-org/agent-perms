@@ -42,7 +42,7 @@ test("a command denied in both lists appears once in the autonomous denylist", (
 test("block is valid TOML for the generated tools tables", () => {
   const block = vibeBlock(makeConfig(), true);
   const data = parseToml(block);
-  assert.deepEqual(data["tools"], {
+  assert.deepEqual(structuredClone(data["tools"]), {
     bash: {
       permission: "ask",
       allowlist: ["ls", "git status"],

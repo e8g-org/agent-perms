@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { parseToml, TomlError, type TomlTable } from "./toml.ts";
+import { isTable, parseToml, TomlError, type TomlTable } from "./toml.ts";
 
 /** Harness config file managed by `check` and `regen`. */
 export interface Target {
@@ -70,10 +70,10 @@ export class ConfigError extends Error {
 }
 
 function asTable(value: unknown, where: string): TomlTable {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isTable(value)) {
     throw new ConfigError(`${where}: expected a table`);
   }
-  return value as TomlTable;
+  return value;
 }
 
 function stringArray(table: TomlTable, key: string, where: string): string[] {
@@ -110,7 +110,7 @@ export function parseConfig(tomlSource: string, options?: ParseConfigOptions): C
     if (error instanceof TomlError) throw new ConfigError(`${label}: ${error.message}`);
     throw error;
   }
-  if (typeof data["bash"] !== "object" || data["bash"] === null || Array.isArray(data["bash"])) {
+  if (!isTable(data["bash"])) {
     throw new ConfigError(`${label}: missing [bash] table`);
   }
   const bash = asTable(data["bash"], `${label} [bash]`);

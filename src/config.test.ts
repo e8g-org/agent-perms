@@ -80,3 +80,25 @@ harness = "codex"
     /"harness" must be "vibe" or "agy"/,
   );
 });
+
+test("refuses two deny keys, naming the file and the line", () => {
+  assert.throws(
+    () => parseConfig('[bash]\ndeny = ["rm"]\ndeny = []\n', { path: "permissions.toml" }),
+    (error: unknown) => {
+      assert.ok(error instanceof ConfigError);
+      assert.match(error.message, /^permissions\.toml: line 3: [^\n]+$/);
+      return true;
+    },
+  );
+});
+
+test("refuses a date where a table is expected", () => {
+  for (const source of [
+    "bash = 2026-12-10",
+    "autonomous = 2026-12-10\n[bash]",
+    "read = 2026-12-10\n[bash]",
+    "target = [2026-12-10]\n[bash]",
+  ]) {
+    assert.throws(() => parseConfig(source), ConfigError);
+  }
+});
